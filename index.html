@@ -20,14 +20,15 @@
       </div>
       <div>
         <h1>VeriLens</h1>
-        <p class="brand-sub">AI 生成痕迹 &amp; 机器可识别水印本地法医检测</p>
+        <p class="brand-sub">AI 生成痕迹 · 本地视觉模型 · 机器可识别水印法医检测</p>
       </div>
     </div>
     <div class="topbar-badges">
       <span class="pill pill-safe" title="所有分析均在浏览器本地完成，图片不会上传到任何服务器">
         <span class="dot"></span> 100% 本地离线分析 · 隐私保护
       </span>
-      <button id="btnExportReport" class="btn btn-ghost hidden" type="button">导出 JSON 报告</button>
+      <button id="btnExportCsv" class="btn btn-ghost btn-sm hidden" type="button">导出批量 CSV</button>
+      <button id="btnExportReport" class="btn btn-ghost btn-sm hidden" type="button">导出 JSON 报告</button>
     </div>
   </header>
 
@@ -35,7 +36,7 @@
     <!-- Upload Section -->
     <section id="uploadSection" class="upload-card">
       <div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="上传或拖拽图片进行检测">
-        <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp" hidden />
+        <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp" multiple hidden />
         <div class="drop-icon" aria-hidden="true">
           <svg viewBox="0 0 48 48" fill="none">
             <rect x="6" y="10" width="36" height="28" rx="6" stroke="currentColor" stroke-width="2.2" />
@@ -43,11 +44,11 @@
             <path d="M9 34l9.5-9.5a2 2 0 0 1 2.8 0L27 30l4.5-4.5a2 2 0 0 1 2.8 0L39 30.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
           </svg>
         </div>
-        <h2>拖拽图片到此处，或点击选择文件</h2>
-        <p class="drop-hint">支持 PNG、JPEG、WebP 等格式 · 支持直接 <code>Ctrl + V</code> 粘贴剪贴板图片</p>
-        <p class="drop-tip">提示：微信/社交媒体转发压缩后的图片可能会丢失原始元数据，建议上传原图以获得最准确的水印检测结果。</p>
+        <h2>拖拽单张或多张图片到此处，或点击选择文件</h2>
+        <p class="drop-hint">支持 PNG、JPEG、WebP 等格式 · 支持<strong>批量上传</strong>与 <code>Ctrl + V</code> 粘贴截图</p>
+        <p class="drop-tip">提示：原图可精准解析 C2PA/EXIF/Stealth 隐写水印；若是<strong>截图或微信压缩图</strong>，上传后可直接启用「本地 AI 视觉深度检测」。</p>
         <div class="drop-actions">
-          <button id="btnPickFile" class="btn btn-primary" type="button">选择本地图片</button>
+          <button id="btnPickFile" class="btn btn-primary" type="button">选择本地图片（可多选）</button>
           <button id="btnDemoAI" class="btn btn-secondary" type="button">加载测试样本（含水印 AI 图）</button>
           <button id="btnDemoNatural" class="btn btn-ghost" type="button">加载对比样本（无水印图）</button>
         </div>
@@ -65,6 +66,22 @@
 
     <!-- Results Dashboard -->
     <section id="resultsSection" class="results hidden">
+      <!-- Batch Queue Bar -->
+      <article class="card batch-card" id="batchCard">
+        <div class="batch-header">
+          <div>
+            <h3>检测队列 (<span id="batchCount">0</span> 张)</h3>
+            <p class="muted" id="batchSummaryLine">点击任意卡片切换详细法医报告，可随时追加更多图片进行批量分析。</p>
+          </div>
+          <div class="batch-actions">
+            <button id="btnAddMore" class="btn btn-secondary btn-sm" type="button">+ 追加图片</button>
+            <button id="btnBatchVision" class="btn btn-ghost btn-sm" type="button">全部跑视觉 AI 检测</button>
+            <button id="btnClearBatch" class="btn btn-ghost btn-sm" type="button">清空队列</button>
+          </div>
+        </div>
+        <div id="batchList" class="batch-list"></div>
+      </article>
+
       <!-- Top Summary Cards -->
       <div class="summary-grid">
         <article class="card verdict-card" id="watermarkVerdictCard">
@@ -91,6 +108,81 @@
           <p id="aiSummary" class="verdict-desc">--</p>
         </article>
       </div>
+
+      <!-- Local AI Vision Model Card (For Screenshots / Stripped Images) -->
+      <article class="card vision-card" id="visionCard">
+        <div class="vision-top">
+          <div>
+            <div class="card-kicker">维度三 · 浏览器本地 AI 视觉深度检测（专攻截图 / 无元数据压缩图）</div>
+            <h3>开源 ONNX 视觉神经网络本地离线推理</h3>
+            <p class="muted">
+              无需 API Key，直接在浏览器运行开源 ViT 视觉鉴别模型，不依赖元数据即可识别截图中的 AI 画面特征（首次需加载模型，之后本地缓存）。
+            </p>
+          </div>
+          <div class="vision-controls">
+            <select id="visionModelSelect" class="select-input" aria-label="视觉检测模型">
+              <option value="distilled" selected>轻量快速模型 (Distilled ViT · ~12M)</option>
+              <option value="smogy">高精度模型 (SMOGY · Flux/SDXL 增强)</option>
+            </select>
+            <label class="checkbox-label" title="国内网络访问 Hugging Face 较慢时建议开启">
+              <input id="chkHfMirror" type="checkbox" />
+              <span>使用国内镜像 (hf-mirror)</span>
+            </label>
+            <button id="btnRunVision" class="btn btn-primary" type="button">运行本地视觉 AI 检测</button>
+          </div>
+        </div>
+
+        <div id="visionProgressWrap" class="vision-progress hidden">
+          <div class="progress-head">
+            <span id="visionProgressText" class="muted">准备加载模型...</span>
+            <span id="visionProgressPct" class="muted">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="visionProgressBar" class="progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div id="visionResultBox" class="vision-result hidden">
+          <div class="vision-bars">
+            <div class="vbar-row">
+              <span>AI 生成概率</span>
+              <div class="vbar-track"><div id="vbarAiFill" class="vbar-fill vbar-ai" style="width: 0%"></div></div>
+              <strong id="vbarAiText">0%</strong>
+            </div>
+            <div class="vbar-row">
+              <span>真实拍摄概率</span>
+              <div class="vbar-track"><div id="vbarRealFill" class="vbar-fill vbar-real" style="width: 0%"></div></div>
+              <strong id="vbarRealText">0%</strong>
+            </div>
+          </div>
+          <p id="visionResultNote" class="muted"></p>
+        </div>
+      </article>
+
+      <!-- Official Cross-Verification Shortcuts (SynthID & C2PA) -->
+      <article class="card verify-card">
+        <div class="verify-top">
+          <div>
+            <div class="card-kicker">官方多引擎交叉核验 · 专攻 Google SynthID 等闭源神经水印</div>
+            <h3>怀疑是 Gemini / Google AI 生成（包括截图）？</h3>
+            <p class="muted">
+              Google SynthID 闭源神经水印可穿透截图与压缩，但仅限 Google 官方解码。可一键复制核验提问词，前往 Gemini 粘贴截图直接验证。
+            </p>
+          </div>
+          <div class="verify-buttons">
+            <button id="btnCopySynthIdPrompt" class="btn btn-secondary btn-sm" type="button">1. 复制 SynthID 核验提问词</button>
+            <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm ext-btn">
+              2. 前往 Gemini 官方核验 SynthID ↗
+            </a>
+            <a href="https://contentcredentials.org/verify" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm ext-btn">
+              Content Credentials (C2PA) 官方校验 ↗
+            </a>
+            <a href="https://lens.google.com/" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm ext-btn">
+              Google 图片搜索（关于此图片）↗
+            </a>
+          </div>
+        </div>
+      </article>
 
       <!-- One-Click Watermark Removal / Sanitizer Card -->
       <article class="card cleaner-card" id="cleanerCard">
@@ -136,7 +228,7 @@
               <h3>可视化法医视图</h3>
               <p id="fileMetaLine" class="muted">--</p>
             </div>
-            <button id="btnReset" class="btn btn-ghost btn-sm" type="button">检测新图片</button>
+            <button id="btnReset" class="btn btn-ghost btn-sm" type="button">返回上传页</button>
           </div>
 
           <div class="view-tabs" role="tablist">
@@ -170,7 +262,7 @@
             <h3>提取的机器可读元数据 / 凭证 / 隐写载荷</h3>
             <p class="muted">包括 C2PA JUMBF、IPTC DigitalSourceType、PNG tEXt/iTXt/zTXt、XMP、EXIF 与 Stealth 隐写内容</p>
           </div>
-          <button id="btnCopyMeta" class="btn btn-ghost btn-sm" type="button">复制原始数据</button>
+          <button id="btnCopyMeta" class="btn btn-ghost btn-sm" type="button">复制当前原始数据</button>
         </div>
         <div id="metadataHighlights" class="kv-grid"></div>
         <details class="raw-details">
@@ -178,41 +270,11 @@
           <pre id="rawMetadataPre" class="code-block"></pre>
         </details>
       </article>
-
-      <!-- Transparency & External Proprietary Watermarks Notice -->
-      <article class="card notice-card">
-        <h3>检测边界与专有水印说明</h3>
-        <div class="notice-grid">
-          <div>
-            <h4>本工具可直接离线识别的标准</h4>
-            <ul>
-              <li><strong>C2PA / Content Credentials</strong>（JUMBF 区块、OpenAI / Adobe Firefly / Google / Microsoft 等数字内容凭证）</li>
-              <li><strong>IPTC / XMP AI 标识</strong>（如 <code>DigitalSourceType: trainedAlgorithmicMedia</code>）</li>
-              <li><strong>开源 AI 生成元数据</strong>（Stable Diffusion WebUI / ComfyUI / NovelAI / InvokeAI / Midjourney 等）</li>
-              <li><strong>Stealth 隐写水印 &amp; 频域特征</strong>（Alpha/RGB LSB 隐写魔数解码、2D FFT 周期性尖峰、ELA 局部重绘热力图）</li>
-            </ul>
-          </div>
-          <div>
-            <h4>专有闭源神经水印说明</h4>
-            <p class="muted">
-              部分厂商（如 Google <strong>SynthID</strong>、Meta <strong>Stable Signature</strong> 私有密钥版本）采用闭源神经网络将不可见水印嵌入像素深层特征，需由官方密钥服务端解码，无法仅靠纯前端离线完全验证。如需进一步交叉验证：
-            </p>
-            <div class="external-links">
-              <a href="https://contentcredentials.org/verify" target="_blank" rel="noopener noreferrer" class="ext-link">
-                Content Credentials 官方验证 (C2PA) ↗
-              </a>
-              <a href="https://deepmind.google/technologies/synthid/" target="_blank" rel="noopener noreferrer" class="ext-link">
-                了解 Google SynthID 水印技术 ↗
-              </a>
-            </div>
-          </div>
-        </div>
-      </article>
     </section>
   </main>
 
   <footer class="footer">
-    <span>VeriLens 本地图像法医工具 · 所有运算均在您的浏览器内完成</span>
+    <span>VeriLens 本地图像法医工具 · 所有运算与视觉模型推理均在您的浏览器内完成</span>
   </footer>
 
   <script type="module" src="js/app.js"></script>
