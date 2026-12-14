@@ -679,6 +679,79 @@ function buildVerdict(meta, stealth, lsb, fft, noise, ela) {
   };
 }
 
+/**
+ * 将本地开源视觉检测模型结果与基础元数据/法医研判进行融合
+ */
+export function fuseVisionResult(baseVerdict, meta, visionResult) {
+  if (!visionResult) return baseVerdict;
+
+  const aiProb = visionResult.aiProbability; // 0 - 100
+  const hasHardAiEvidence = meta.hasExplicitAiDeclaration || meta.detectedAiTools.length > 0;
+
+  let fusedScore;
+  let confidence;
+
+  if (hasHardAiEvidence) {
+    fusedScore = Math.max(baseVerdict.aiResult.score, Math.round(aiProb));
+    confidence = `极高置信度（元数据强证据 + 本地视觉模型 ${aiProb}% AI）`;
+  } else {
+    // 无元数据（典型场景：截图 / 微信压缩图），以视觉神经网络结果为主导（占 80%），结合传统法医分（20%）
+    fusedScore = Math.round(aiProb * 0.82 + baseVerdict.aiResult.score * 0.18);
+    fusedScore = Math.max(1, Math.min(99, fusedScore));
+    if (aiProb >= 80 || aiProb <= 20) {
+      confidence = `中高置信度（已结合本地视觉神经网络 ${visionResult.modelKey.toUpperCase()} 分析，适用于截图/无元数据图）`;
+    } else {
+      confidence = `中等置信度（视觉模型判定处于边界区间：${aiProb}% AI，建议结合 Gemini SynthID 交叉复核）`;
+    }
+  }
+
+  let level, headline, summary;
+  if (fusedScore >= 80) {
+    level = 'danger';
+    headline = '极高可能为 AI 生成图像';
+    summary = hasHardAiEvidence
+      ? '同时命中确定性 AI 元数据/水印与本地视觉神经网络高置信度识别。'
+      : `虽无公开元数据（可能经过截图或压缩），但本地开源视觉模型给出 ${aiProb}% 的 AI 生成概率，画面呈现较明显 AI 生成视觉特征。`;
+  } else if (fusedScore >= 55) {
+    level = 'warn';
+    headline = '较大可能为 AI 生成或经 AI 深度编辑';
+    summary = `本地视觉神经网络识别为 ${aiProb}% AI 概率，存在一定 AI 画面特征。建议结合下方 Gemini 官方 SynthID 入口交叉核验。`;
+  } else if (fusedScore >= 35) {
+    level = 'neutral';
+    headline = '特征介于真实与 AI 之间，建议人工复核';
+    summary = `本地视觉神经网络给出 ${aiProb}% AI 概率，画面特征不具压倒性偏向，建议结合上下文来源与官方核验通道判断。`;
+  } else {
+    level = 'ok';
+    headline = '偏向真实拍摄或非 AI 生成图像';
+    summary = `未检出 AI 元数据/水印，且本地视觉神经网络识别为 ${visionResult.realProbability}% 真实拍摄概率。`;
+  }
+
+  const visionStatus = aiProb >= 75 ? 'detected' : aiProb >= 45 ? 'warn' : 'ok';
+  const visionLabel = aiProb >= 75 ? `视觉判定 ${aiProb}% AI` : aiProb >= 45 ? `疑似 (${aiProb}% AI)` : `偏向真实 (${visionResult.realProbability}%)`;
+
+  const visionCheck = {
+    title: `本地 AI 视觉神经网络检测（${visionResult.modelName}）`,
+    status: visionStatus,
+    statusLabel: visionLabel,
+    detail: `模型 ${visionResult.modelId} 离线推理结果：AI 生成概率 ${aiProb}% / 真实拍摄概率 ${visionResult.realProbability}%。该检测基于像素语义与微观纹理，不受截图或元数据清除影响。`,
+  };
+
+  // 移除旧的视觉模型条目（避免重复），插到第一条
+  const filteredChecks = baseVerdict.checks.filter((c) => !c.title.startsWith('本地 AI 视觉神经网络检测'));
+
+  return {
+    watermarkResult: baseVerdict.watermarkResult,
+    aiResult: {
+      score: fusedScore,
+      level,
+      headline,
+      confidence,
+      summary,
+    },
+    checks: [visionCheck, ...filteredChecks],
+  };
+}
+
 export async function analyzeImageForensics(file, meta, onProgress = () => {}) {
   onProgress('解码图像像素数据...');
   const bitmap = await createImageBitmap(file);
