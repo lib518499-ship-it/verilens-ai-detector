@@ -407,6 +407,95 @@ html, body {
   z-index: 1;
 }
 
+/* Cleaner Card */
+.cleaner-card {
+  border-color: rgba(56, 189, 248, 0.28);
+  background: linear-gradient(135deg, rgba(18, 25, 49, 0.92), rgba(22, 34, 66, 0.88));
+}
+
+.cleaner-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.cleaner-top h3 {
+  margin: 0 0 4px;
+  font-size: 1.08rem;
+}
+
+.cleaner-top p {
+  margin: 0;
+}
+
+.cleaner-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.select-input {
+  background: rgba(15, 23, 42, 0.85);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 0.86rem;
+  outline: none;
+}
+
+.select-input:focus {
+  border-color: var(--accent);
+}
+
+.clean-result {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.clean-result-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.clean-summary-text {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #d1fae5;
+}
+
+.clean-actions-list {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  color: #cbd5e1;
+  font-size: 0.84rem;
+}
+
+.clean-actions-list li {
+  margin-bottom: 3px;
+}
+
+.clean-result-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.cleaner-note {
+  margin: 12px 0 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
 /* Workspace Grid */
 .workspace-grid {
   display: grid;
