@@ -92,6 +92,41 @@
         </article>
       </div>
 
+      <!-- One-Click Watermark Removal / Sanitizer Card -->
+      <article class="card cleaner-card" id="cleanerCard">
+        <div class="cleaner-top">
+          <div>
+            <div class="card-kicker">一键去水印 · 本地隐私与元数据净化</div>
+            <h3>清除机器可识别水印、元数据与 LSB 隐写载荷</h3>
+            <p class="muted">
+              重新渲染纯净像素并剥离 C2PA / IPTC / XMP / EXIF / PNG 提示词元数据，以及 Stealth Alpha/RGB LSB 隐写数据（视觉近无损）。
+            </p>
+          </div>
+          <div class="cleaner-controls">
+            <select id="cleanModeSelect" class="select-input" aria-label="净化模式">
+              <option value="standard" selected>标准净化（PNG 近无损 · 去元数据 + 清 LSB）</option>
+              <option value="deep">深度净化（JPEG 92% · 轻度微扰重编码）</option>
+            </select>
+            <button id="btnCleanWatermark" class="btn btn-primary" type="button">一键去除水印</button>
+          </div>
+        </div>
+
+        <div id="cleanResultBox" class="clean-result hidden">
+          <div class="clean-result-info">
+            <span class="status-chip badge-ok">净化完成</span>
+            <span id="cleanSummaryText" class="clean-summary-text">--</span>
+          </div>
+          <ul id="cleanActionsList" class="clean-actions-list"></ul>
+          <div class="clean-result-buttons">
+            <button id="btnDownloadCleaned" class="btn btn-primary btn-sm" type="button">下载净化后的图片</button>
+            <button id="btnRecheckCleaned" class="btn btn-secondary btn-sm" type="button">立即复检净化结果</button>
+          </div>
+        </div>
+        <p class="cleaner-note">
+          注：本功能用于隐私脱敏与清除文件级元数据/空间域 LSB 隐写，不适用于去除可见版权水印或闭源深层神经水印（如 SynthID）；请遵守相关平台标识规范与法律法规。
+        </p>
+      </article>
+
       <!-- Main Workspace: Visual Forensics + Findings -->
       <div class="workspace-grid">
         <!-- Left: Visual Inspector -->
