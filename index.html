@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VeriLens · AI 图片与机器可识别水印检测器</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">
+        <svg viewBox="0 0 28 28" fill="none">
+          <rect x="2" y="2" width="24" height="24" rx="7" stroke="currentColor" stroke-width="2" />
+          <circle cx="14" cy="14" r="5" stroke="currentColor" stroke-width="2" />
+          <path d="M14 5v2M14 21v2M5 14h2M21 14h2" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
+      </div>
+      <div>
+        <h1>VeriLens</h1>
+        <p class="brand-sub">AI 生成痕迹 &amp; 机器可识别水印本地法医检测</p>
+      </div>
+    </div>
+    <div class="topbar-badges">
+      <span class="pill pill-safe" title="所有分析均在浏览器本地完成，图片不会上传到任何服务器">
+        <span class="dot"></span> 100% 本地离线分析 · 隐私保护
+      </span>
+      <button id="btnExportReport" class="btn btn-ghost hidden" type="button">导出 JSON 报告</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Upload Section -->
+    <section id="uploadSection" class="upload-card">
+      <div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="上传或拖拽图片进行检测">
+        <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp" hidden />
+        <div class="drop-icon" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none">
+            <rect x="6" y="10" width="36" height="28" rx="6" stroke="currentColor" stroke-width="2.2" />
+            <circle cx="17" cy="20" r="3" stroke="currentColor" stroke-width="2.2" />
+            <path d="M9 34l9.5-9.5a2 2 0 0 1 2.8 0L27 30l4.5-4.5a2 2 0 0 1 2.8 0L39 30.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+          </svg>
+        </div>
+        <h2>拖拽图片到此处，或点击选择文件</h2>
+        <p class="drop-hint">支持 PNG、JPEG、WebP 等格式 · 支持直接 <code>Ctrl + V</code> 粘贴剪贴板图片</p>
+        <p class="drop-tip">提示：微信/社交媒体转发压缩后的图片可能会丢失原始元数据，建议上传原图以获得最准确的水印检测结果。</p>
+        <div class="drop-actions">
+          <button id="btnPickFile" class="btn btn-primary" type="button">选择本地图片</button>
+          <button id="btnDemoAI" class="btn btn-secondary" type="button">加载测试样本（含水印 AI 图）</button>
+          <button id="btnDemoNatural" class="btn btn-ghost" type="button">加载对比样本（无水印图）</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Loading Indicator -->
+    <section id="loadingSection" class="loading-card hidden">
+      <div class="spinner"></div>
+      <div>
+        <h3 id="loadingTitle">正在深度解析图像字节流与频域特征...</h3>
+        <p id="loadingStep" class="muted">扫描 C2PA / XMP / PNG 元数据、LSB 隐写水印与 2D FFT 频谱</p>
+      </div>
+    </section>
+
+    <!-- Results Dashboard -->
+    <section id="resultsSection" class="results hidden">
+      <!-- Top Summary Cards -->
+      <div class="summary-grid">
+        <article class="card verdict-card" id="watermarkVerdictCard">
+          <div class="card-kicker">维度一 · 机器可识别水印 &amp; 内容凭证</div>
+          <div class="verdict-row">
+            <div class="verdict-badge" id="watermarkBadge">--</div>
+            <h2 id="watermarkHeadline">--</h2>
+          </div>
+          <p id="watermarkSummary" class="verdict-desc">--</p>
+          <ul id="watermarkTags" class="tag-list"></ul>
+        </article>
+
+        <article class="card verdict-card" id="aiVerdictCard">
+          <div class="card-kicker">维度二 · AI 生成可能性综合研判</div>
+          <div class="verdict-row">
+            <div class="score-ring" id="aiScoreRing">
+              <span id="aiScoreValue">0%</span>
+            </div>
+            <div>
+              <h2 id="aiHeadline">--</h2>
+              <p id="aiConfidence" class="muted">--</p>
+            </div>
+          </div>
+          <p id="aiSummary" class="verdict-desc">--</p>
+        </article>
+      </div>
+
+      <!-- Main Workspace: Visual Forensics + Findings -->
+      <div class="workspace-grid">
+        <!-- Left: Visual Inspector -->
+        <article class="card inspector-card">
+          <div class="card-header">
+            <div>
+              <h3>可视化法医视图</h3>
+              <p id="fileMetaLine" class="muted">--</p>
+            </div>
+            <button id="btnReset" class="btn btn-ghost btn-sm" type="button">检测新图片</button>
+          </div>
+
+          <div class="view-tabs" role="tablist">
+            <button class="tab active" data-view="original" type="button">原图</button>
+            <button class="tab" data-view="fft" type="button">2D FFT 频谱</button>
+            <button class="tab" data-view="ela" type="button">ELA 误差热力图</button>
+            <button class="tab" data-view="lsb" type="button">LSB 水印位平面</button>
+            <button class="tab" data-view="noise" type="button">高频噪声残差</button>
+          </div>
+
+          <div class="canvas-stage">
+            <canvas id="previewCanvas"></canvas>
+          </div>
+          <p id="viewCaption" class="view-caption">原始上传图像预览。</p>
+        </article>
+
+        <!-- Right: Detailed Checklist -->
+        <article class="card checklist-card">
+          <div class="card-header">
+            <h3>逐项检测指标</h3>
+            <span class="muted">确定性证据优先于启发式信号</span>
+          </div>
+          <div id="checksList" class="checks-list"></div>
+        </article>
+      </div>
+
+      <!-- Extracted Metadata & Watermark Payloads -->
+      <article class="card metadata-card">
+        <div class="card-header">
+          <div>
+            <h3>提取的机器可读元数据 / 凭证 / 隐写载荷</h3>
+            <p class="muted">包括 C2PA JUMBF、IPTC DigitalSourceType、PNG tEXt/iTXt/zTXt、XMP、EXIF 与 Stealth 隐写内容</p>
+          </div>
+          <button id="btnCopyMeta" class="btn btn-ghost btn-sm" type="button">复制原始数据</button>
+        </div>
+        <div id="metadataHighlights" class="kv-grid"></div>
+        <details class="raw-details">
+          <summary>展开查看完整原始解析数据 (JSON)</summary>
+          <pre id="rawMetadataPre" class="code-block"></pre>
+        </details>
+      </article>
+
+      <!-- Transparency & External Proprietary Watermarks Notice -->
+      <article class="card notice-card">
+        <h3>检测边界与专有水印说明</h3>
+        <div class="notice-grid">
+          <div>
+            <h4>本工具可直接离线识别的标准</h4>
+            <ul>
+              <li><strong>C2PA / Content Credentials</strong>（JUMBF 区块、OpenAI / Adobe Firefly / Google / Microsoft 等数字内容凭证）</li>
+              <li><strong>IPTC / XMP AI 标识</strong>（如 <code>DigitalSourceType: trainedAlgorithmicMedia</code>）</li>
+              <li><strong>开源 AI 生成元数据</strong>（Stable Diffusion WebUI / ComfyUI / NovelAI / InvokeAI / Midjourney 等）</li>
+              <li><strong>Stealth 隐写水印 &amp; 频域特征</strong>（Alpha/RGB LSB 隐写魔数解码、2D FFT 周期性尖峰、ELA 局部重绘热力图）</li>
+            </ul>
+          </div>
+          <div>
+            <h4>专有闭源神经水印说明</h4>
+            <p class="muted">
+              部分厂商（如 Google <strong>SynthID</strong>、Meta <strong>Stable Signature</strong> 私有密钥版本）采用闭源神经网络将不可见水印嵌入像素深层特征，需由官方密钥服务端解码，无法仅靠纯前端离线完全验证。如需进一步交叉验证：
+            </p>
+            <div class="external-links">
+              <a href="https://contentcredentials.org/verify" target="_blank" rel="noopener noreferrer" class="ext-link">
+                Content Credentials 官方验证 (C2PA) ↗
+              </a>
+              <a href="https://deepmind.google/technologies/synthid/" target="_blank" rel="noopener noreferrer" class="ext-link">
+                了解 Google SynthID 水印技术 ↗
+              </a>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>VeriLens 本地图像法医工具 · 所有运算均在您的浏览器内完成</span>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
