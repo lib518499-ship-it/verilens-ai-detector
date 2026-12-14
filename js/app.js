@@ -1,6 +1,7 @@
 import { analyzeMetadata } from './metadata.js';
 import { analyzeImageForensics } from './forensics.js';
 import { generateDemoAiFile, generateDemoNaturalFile } from './demo.js';
+import { cleanImageWatermark } from './cleaner.js';
 
 const el = {
   uploadSection: document.getElementById('uploadSection'),
@@ -33,6 +34,14 @@ const el = {
   checksList: document.getElementById('checksList'),
   metadataHighlights: document.getElementById('metadataHighlights'),
   rawMetadataPre: document.getElementById('rawMetadataPre'),
+
+  cleanModeSelect: document.getElementById('cleanModeSelect'),
+  btnCleanWatermark: document.getElementById('btnCleanWatermark'),
+  cleanResultBox: document.getElementById('cleanResultBox'),
+  cleanSummaryText: document.getElementById('cleanSummaryText'),
+  cleanActionsList: document.getElementById('cleanActionsList'),
+  btnDownloadCleaned: document.getElementById('btnDownloadCleaned'),
+  btnRecheckCleaned: document.getElementById('btnRecheckCleaned'),
 };
 
 const VIEW_CAPTIONS = {
@@ -43,6 +52,8 @@ const VIEW_CAPTIONS = {
   noise: '高频噪声残差图：通过高通滤波提取传感器/生成噪声分布，用于观察画面是否存在过度平滑或区域噪声不一致。',
 };
 
+let currentFile = null;
+let currentCleaned = null;
 let currentReport = null;
 let currentVisuals = null;
 let activeView = 'original';
@@ -212,6 +223,9 @@ async function processFile(file) {
     return;
   }
 
+  currentFile = file;
+  currentCleaned = null;
+  el.cleanResultBox.classList.add('hidden');
   el.uploadSection.classList.add('hidden');
   el.resultsSection.classList.add('hidden');
   el.btnExportReport.classList.add('hidden');
@@ -311,7 +325,52 @@ document.querySelectorAll('.view-tabs .tab').forEach((btn) => {
 el.btnReset.addEventListener('click', () => {
   el.resultsSection.classList.add('hidden');
   el.btnExportReport.classList.add('hidden');
+  el.cleanResultBox.classList.add('hidden');
+  currentCleaned = null;
   el.uploadSection.classList.remove('hidden');
+});
+
+el.btnCleanWatermark.addEventListener('click', async () => {
+  if (!currentFile) return;
+  const oldText = el.btnCleanWatermark.textContent;
+  el.btnCleanWatermark.disabled = true;
+  el.btnCleanWatermark.textContent = '正在净化...';
+
+  try {
+    const mode = el.cleanModeSelect.value;
+    const res = await cleanImageWatermark(currentFile, { mode, clearRgbLsb: true });
+    currentCleaned = res;
+
+    el.cleanSummaryText.textContent = `${res.fileName}（原始 ${formatBytes(res.originalSize)} → 净化后 ${formatBytes(res.cleanedSize)}）`;
+    el.cleanActionsList.innerHTML = '';
+    for (const act of res.actionsTaken) {
+      const li = document.createElement('li');
+      li.textContent = act;
+      el.cleanActionsList.appendChild(li);
+    }
+    el.cleanResultBox.classList.remove('hidden');
+  } catch (err) {
+    console.error(err);
+    alert(`净化失败：${err.message || err}`);
+  } finally {
+    el.btnCleanWatermark.disabled = false;
+    el.btnCleanWatermark.textContent = oldText;
+  }
+});
+
+el.btnDownloadCleaned.addEventListener('click', () => {
+  if (!currentCleaned) return;
+  const url = URL.createObjectURL(currentCleaned.blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = currentCleaned.fileName;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+el.btnRecheckCleaned.addEventListener('click', () => {
+  if (!currentCleaned) return;
+  processFile(currentCleaned.file);
 });
 
 el.btnExportReport.addEventListener('click', () => {
